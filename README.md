@@ -1,0 +1,84 @@
+# Clear Mic
+
+Windows app (Rust) that cleans the microphone with DeepFilterNet3 and sends the result to an already-installed virtual cable that a call app uses as its microphone. Optional: play music from a second virtual cable into the call, and hear it in headphones.
+
+No network, no telemetry, no audio written to disk, no admin rights. Starting a session is always a manual action.
+
+## Build
+
+Windows build recipe (cross-build from Linux, compile-checked only here): see BUILD-WINDOWS.md.
+
+Host tests (no audio devices needed):
+
+    cd app
+    cargo test --lib
+    cargo test --test voice_parity
+    cargo clippy --no-deps --all-targets -- -D warnings
+
+Windows compile check:
+
+    cargo check --target x86_64-pc-windows-gnu --bin clear-mic
+
+Self-test (no audio devices; prints one JSON object; exit code 0 only when every check passes):
+
+    clear-mic --selftest
+
+Analyze a saved session log (plain summary; works on any platform):
+
+    clear-mic --analyze-log <file>
+    clear-mic --analyze-log-ar <file>     (same summary in Arabic, with a plain explanation of the stop code)
+
+Lint allow-list for legacy items: docs/lint-allow-list.md. Log format: docs/log-schema.md.
+
+## Reason codes
+
+When a session stops by itself, the status box shows the reason and a code in the form `[R-nn]`. Codes are stable: they are never renumbered, and a test fails if one changes.
+
+| Code | Name in code | Meaning |
+| --- | --- | --- |
+| 10 | CaptureBacklog | Microphone frames piled up (the 16-frame capture ring is full); the session stops rather than skip audio |
+| 11 | CaptureStorm | Fourth safe reset inside 30 seconds; the microphone is not keeping up |
+| 12 | OutputBacklog | The virtual output took no audio for 100 packets in a row (about one second); the session stops rather than dropping audio longer |
+| 13 | DeviceRemoved | A microphone or output device in use was removed or a WinMM call returned an error; the session stops cleanly and can be started again |
+
+Codes 10, 11 and 12 can happen today. Short skip runs (under 100 packets, about one second) are only counted and logged; each run is written to the log as a skip-run event with its start time, length and queue levels. More codes are added as the stability work continues. Each new code must be added here and in the test.
+
+## Diagnostics guide
+
+- Logs are written to the app's local data folder, in the Clear Mic diagnostics subfolder. They never contain audio.
+- Export diagnostics makes a copy you can send to the developer. Nothing is uploaded by the app.
+- Delete logs removes them. It is disabled while a session runs.
+- To check a log yourself: `clear-mic --analyze-log <file>`.
+
+## Release checklist
+
+1. `cargo test --lib`, `cargo test --test voice_parity` and the clippy command above all pass.
+2. `clear-mic --selftest` passes on the built exe.
+3. The voice parity test still shows the same fingerprint (music off must not change the voice).
+4. Manual NVDA script below run on a real Windows machine; results written in the release notes.
+5. REPORT.md lists anything not verified on real Windows.
+
+## NVDA manual test script
+
+Run on real Windows with NVDA on. Keep NVDA speech on; each step says what NVDA should say.
+
+1. Start the app. Tab reaches, in order: Microphone input, Route, Gain boost controls, Start, Stop, Refresh devices, Delete logs, Export diagnostics, Start with Windows, music controls, Status. Each name is read out.
+2. Choose a microphone and a route. Press Start. Status says the session started. Press Stop; NVDA reports the session ended.
+3. Gain: press Increase; NVDA reads the new value in dB. Press Zero; it reads 0 dB extra.
+4. Start with Windows: press Space on the checkbox; NVDA says checked. Press again; NVDA says not checked. Check the status line after each change.
+5. Music: Tab to "Play music into the call route", press Space; NVDA says checked. Choose a music cable. Leave headphone monitor Off for the first test. Set both level boxes with the arrow keys; NVDA reads each value in dB.
+6. Press Start; the confirmation says music is on with the cable names and levels. Press OK. Make a 30-second test call or recording: music is heard, voice is not cut.
+7. Refusal test: choose the same cable (or VB-CABLE "CABLE In 16ch" while VB-CABLE is the route, which is the same cable) for music and voice. Start must refuse, say that music did not start, and voice keeps running.
+8. Tray: minimize the window; it goes to the tray. Windows+B reaches the tray icon. Open it from the tray and check the window comes back.
+9. Export diagnostics: NVDA reads the status with the file location. Nothing is uploaded. Open the ZIP: it must contain SUMMARY.md (English and Arabic) and session.jsonl.
+10. Voice changer page: Tab to the "Voice changer" button, press Enter. The page opens with focus on "Close section: Choose a voice". The voice list reads name, tested languages and the first licence line, or why a pack was refused. "Voice changer off" (first entry) is the default. Section buttons read "Open section:" / "Close section:" when toggled. Self-monitoring controls stay grey while Off is chosen; the headphones warning is the first control of that section. Apply keeps the choice; Esc closes the page and focus returns to the Voice changer button. While a pack is chosen, Start still shows the message that the conversion engine is not built in yet and starts nothing. Status changes on the page are spoken when nvdaControllerClient64.dll is present. UNVERIFIED on real Windows.
+
+10. Unplug the microphone during a session. The session must stop by itself and the status must say a device was removed (R-13). Start again with the mic plugged in; it must work.
+11. Timing switches (run only as part of the final combined test, see docs/stall-experiments.md): start the app normally, then with `--no-timer-resolution`, `--no-power-throttle-optout`, `--no-event-capture` and `--mmcss-pro-audio` one at a time. In every case the window, NVDA speech and Start/Stop must behave the same. Run `clear-mic --analyze-log-ar` on the newest file in `%LOCALAPPDATA%\ClearMic\sessions` and compare stalls between runs.
+
+## Unverified on real Windows
+
+See REPORT.md, section "Unverified on real Windows".
+
+## Accessibility
+Clear Mic is used with NVDA and the keyboard only. The UI is plain Win32: every list, edit and combo follows its own text label, section buttons say open/closed, and a shared Tab-order list is tested. Status is spoken through NVDA's controller client (win/announce.rs, loads nvdaControllerClient64.dll at runtime, place it next to the exe) and shown in a focusable box. Start, stop and safety-stop beeps go to the headphones only, never to the virtual cable. Real-PC NVDA verification steps and open risks are in docs/ACCESSIBILITY_CHECKLIST.md. User help: docs/USER_GUIDE.md.

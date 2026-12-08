@@ -1,0 +1,6 @@
+{"v":2,"seq":1,"t_ns":0,"tid":1,"type":"session_begin","utc_ms":1,"build":"34.0","commit":"abc1234","exe_sha256":"0","model_sha256":"0","flags":"","config":"","system":"","crc":"1acd60ce"}
+{"v":2,"seq":2,"t_ns":1000000000,"tid":1,"type":"heartbeat","frames":100,"cap_now":1,"cap_max":2,"render_bytes":0,"render_pkts":0,"ppm":0,"cpu_audio_us":0,"pf_delta":0,"handles":1,"threads":1,"ws_bytes":1,"skips":0,"resets":0,"fg":"x","crc":"d2a7d61b"}
+{"v":2,"seq":3,"t_ns":1100000000,"tid":1,"type":"stall","frame":110,"wall_us":124000,"total_us":124000,"model_us":1,"clock_us":1,"render_us":1,"requeue_us":1,"cap_before":12,"cap_after":2,"rq_pkts":10,"thread_dt_us":1,"pf_delta":0,"timer_100ns":10000,"fg":"x","crc":"2ffe98b0"}
+{"v":2,"seq":4,"t_ns":1100000100,"tid":1,"type":"event","code":8,"value":10,"text":"safe reset","crc":"86cff6ba"}
+{"v":2,"seq":5,"t_ns":1200000000,"tid":2,"type":"log_dropped","count":3,"crc":"7159a698"}
+{"v":2,"seq":6,"t_ns":2000000000,"tid":1,"type":"stop","code":0,"text":"Stopped by the member","stage":"none","first_error":false,"teardown_error":false,"frames":200,"resets":1,"skips":0,"restart":"none","crc":"f003a2a7"}

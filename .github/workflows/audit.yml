@@ -1,0 +1,27 @@
+name: security-audit
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  push:
+    paths: ["app/Cargo.lock", "app/Cargo.toml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cargo-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit dependencies
+        working-directory: app
+        # RUSTSEC-2026-0217 (tract-nnef, out-of-bounds read while loading a malformed NNEF model) is ignored on purpose:
+        # the only model this app loads is the DeepFilterNet model compiled into the exe, never a file from the user.
+        # Upgrading tract would change the frozen DSP path. Revisit when DeepFilterNet moves to a patched tract.
+        # RUSTSEC-2026-0186 (memmap2 0.5.10 via tract-onnx, unchecked pointer offset) is ignored on purpose (D-11):
+        # the model is embedded with include_bytes and parsed from memory; nothing memory-maps an untrusted file,
+        # so the faulty offset path is unreachable. A fix needs memmap2 >=0.9.11, which means upgrading tract and
+        # DeepFilterNet, touching the frozen DFN3 filter. Revisit when deep_filter is upgraded.
+        run: cargo audit --ignore RUSTSEC-2026-0217 --ignore RUSTSEC-2026-0186
