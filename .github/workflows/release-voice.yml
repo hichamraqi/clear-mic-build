@@ -42,7 +42,7 @@ jobs:
       (github.event_name == 'push' && github.ref_name == 'release-voice/light') ||
       (github.event_name == 'workflow_dispatch' && (inputs.package == 'light' || inputs.package == 'both'))
     steps:
-      - uses: actions/checkout@v4   # no LFS: the light package carries no model files
+      - uses: actions/checkout@v7   # no LFS: the light package carries no model files
       - name: Fetch DeepFilterNet libDF
         shell: bash
         run: |
@@ -96,7 +96,7 @@ jobs:
       (github.event_name == 'push' && github.ref_name == 'release-voice/package') ||
       (github.event_name == 'workflow_dispatch' && (inputs.package == 'full' || inputs.package == 'both'))
     steps:
-      - uses: actions/checkout@v4   # no LFS: this mirror carries no model files
+      - uses: actions/checkout@v7   # no LFS: this mirror carries no model files
       - name: Fetch DeepFilterNet libDF
         shell: bash
         run: |

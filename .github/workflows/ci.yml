@@ -16,7 +16,7 @@ jobs:
     name: Linux tests and lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fetch DeepFilterNet libDF (path dependency, not committed)
         run: |
           curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
@@ -44,7 +44,7 @@ jobs:
     name: Windows build check
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fetch DeepFilterNet libDF
         shell: bash
         run: |
@@ -66,7 +66,7 @@ jobs:
     name: Windows voice build check (app-voice, ONNX engine registered)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fetch DeepFilterNet libDF
         shell: bash
         run: |
@@ -87,7 +87,7 @@ jobs:
     name: Setup script parse and dry run (Windows PowerShell 5.1, mock settings)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Parse and dry run against a mock Voicemeeter settings file
         shell: pwsh
         run: ./scripts/Test-SetupScript.ps1
@@ -95,7 +95,7 @@ jobs:
     name: Engine standalone tests (no app tree needed)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fetch DeepFilterNet libDF
         shell: bash
         run: |
@@ -117,7 +117,7 @@ jobs:
     name: Engine voicepack adapter check (compiles against the app crate)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fetch DeepFilterNet libDF (path dependency, not committed)
         run: |
           curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
