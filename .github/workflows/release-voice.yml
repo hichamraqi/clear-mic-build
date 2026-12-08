@@ -1,0 +1,241 @@
+name: release-voice-build
+# TWO folder deliverables (Hicham's decision, Dec 8 03:30 UTC, supersedes the 8-voice folder):
+#   LIGHT: ClearMicLight/ = clear-mic.exe (no voice code) + nvdaControllerClient64.dll +
+#          Setup-ClearMic.cmd/.ps1 + guide + licenses. No engine/, no voices/, no onnxruntime.dll.
+#   FULL:  ClearMicVoice/ = clear-mic-voice.exe + nvdaControllerClient64.dll +
+#          runtime\onnxruntime.dll + engine\ (int8pc ContentVec + FCPE pitch, hash-checked from
+#          release engine-assets-v1; fp32 stack/rmvpe = optional add-on, not shipped) +
+#          voices\ (hicham-quality single main profile, fp16 net_g + open-fp231, both int8pc;
+#          engine merge 22cf2e1) + licenses\ + Setup scripts + guide + models-manifest.json.
+# First run adopts voices/engine/runtime into %LOCALAPPDATA%\ClearMic (payload::adopt_sibling).
+# Zips are uploaded as release assets on tag voice-build-test; delivery per Hicham's current
+# instruction (Dec 8 03:43: Google Drive direct links, sent to him only; no public hosts). No LFS on the public mirror: models are injected locally.
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Which package to build
+        required: true
+        default: both
+        type: choice
+        options: [both, light, full]
+  push:
+    branches: ["release-voice/**"]
+permissions:
+  contents: write   # uploads the zips as private release assets (artifact quota cannot hold them)
+env:
+  CARGO_TERM_COLOR: always
+  DFN_TAG: v0.5.6
+  ORT_VERSION: "1.23.2"    # engine tested against the 1.23.2 C library (voice/ENGINE-ONNX.md); URL verified live Dec 8
+  NVDA_VERSION: "2026.3.2" # official NV Access controller client, LGPL-2.1 (D-12)
+  # Engine assets and voice packs for the FULL folder are injected during local
+  # assembly (models-manifest.json hash checks), never on this public mirror.
+  # int8pc ContentVec + FCPE pitch tracker (replaces rmvpe; engine 22cf2e1, parity passed).
+  # Voices: hicham-quality (single main profile) + open-fp231.
+jobs:
+  light-folder:
+    name: Build ClearMicLight folder package (no voice changer)
+    runs-on: windows-latest
+    env:
+      BUILD_STAMP: ${{ github.run_id }}-${{ github.sha }}
+    if: >-
+      (github.event_name == 'push' && github.ref_name == 'release-voice/light') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.package == 'light' || inputs.package == 'both'))
+    steps:
+      - uses: actions/checkout@v4   # no LFS: the light package carries no model files
+      - name: Fetch DeepFilterNet libDF
+        shell: bash
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          unzip -q dfn.zip -d dfn
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - name: Tests (app lib)
+        working-directory: app
+        run: cargo test --lib
+      - name: Build clear-mic
+        working-directory: app
+        env:
+          CLEAR_MIC_BUILD_STAMP: ${{ github.run_id }}-${{ github.sha }}
+        run: cargo build --release --bin clear-mic
+      - name: Assemble folder - exe, NVDA dll
+        shell: bash
+        run: |
+          mkdir -p ClearMicLight/licenses/nvda-controller-client
+          cp app/target/release/clear-mic.exe ClearMicLight/
+          curl -sSfL "https://download.nvaccess.org/releases/${NVDA_VERSION}/nvda_${NVDA_VERSION}_controllerClient.zip" -o nvda.zip
+          unzip -q nvda.zip -d nvda
+          DLL=$(find nvda -ipath '*x64*' -name 'nvdaControllerClient.dll' | head -1)
+          test -n "$DLL" || { echo "x64 controller client dll not found in the NV Access zip"; exit 1; }
+          cp "$DLL" ClearMicLight/nvdaControllerClient64.dll
+          LIC=$(find nvda -iname 'license*' | head -1)
+          test -n "$LIC" && cp "$LIC" ClearMicLight/licenses/nvda-controller-client/LICENSE.txt
+      - name: Assemble folder - setup scripts, guide, readme
+        shell: bash
+        run: |
+          cp packaging/Setup-ClearMic.cmd packaging/Setup-ClearMic.ps1 packaging/ClearMic_UserGuide_AR.txt packaging/README-LIGHT.txt ClearMicLight/
+      - name: Zip and checksum
+        shell: pwsh
+        run: |
+          7z a -tzip -mx=9 clear-mic-light.zip .\ClearMicLight\ | Out-Null
+          (Get-FileHash clear-mic-light.zip -Algorithm SHA256).Hash.ToLower() | Out-File -Encoding ascii clear-mic-light.zip.sha256
+          Get-Item clear-mic-light.zip | Select-Object Length
+      - name: Upload the zip to the private voice-build release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view voice-build-test >/dev/null 2>&1 || gh release create voice-build-test --prerelease --title "Voice test build" --notes "ClearMic folder builds (light + full). Private; deliver parts via the owner's bot only; delete after confirmed."
+          gh release upload voice-build-test clear-mic-light.zip clear-mic-light.zip.sha256 --clobber
+      - name: Updater channel - standalone exe + manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -e
+          bash packaging/make-update-manifest.sh clear-mic app/target/release/clear-mic.exe update-light.json
+          # Staging only: candidates never promote themselves. Promotion to the
+          # 'updates' channel is a manual, verified step (verify hashes, sign the
+          # exact manifest bytes, upload exes + manifests + sigs together).
+          gh release view updates-staging >/dev/null 2>&1 || gh release create updates-staging --prerelease --title "Updater staging" --notes "Candidate exes + unsigned manifests awaiting verification and signing. Not consumed by the in-app updater."
+          gh release upload updates-staging app/target/release/clear-mic.exe update-light.json --clobber
+          test -f update-light.json.sig && gh release upload updates-staging update-light.json.sig --clobber || true
+  engine-bench:
+    name: Build engine-bench (Windows, synthetic signal, no audio devices)
+    runs-on: windows-latest
+    if: >-
+      (github.event_name == 'push' && github.ref_name == 'release-voice/package') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.package == 'full' || inputs.package == 'both'))
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch DeepFilterNet libDF
+        shell: bash
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          unzip -q dfn.zip -d dfn
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine-rs
+      - name: Build engine-bench
+        working-directory: engine-rs
+        run: cargo build --release --bin engine-bench
+      - name: Assemble ClearMicBench folder
+        shell: bash
+        run: |
+          mkdir -p ClearMicBench
+          cp engine-rs/target/release/engine-bench.exe ClearMicBench/
+          curl -sSfL "https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/onnxruntime-win-x64-${ORT_VERSION}.zip" -o ort.zip
+          unzip -q ort.zip -d ort
+          cp "ort/onnxruntime-win-x64-${ORT_VERSION}/lib/onnxruntime.dll" ClearMicBench/
+          cp packaging/Run-Bench.cmd packaging/Run-Bench-1.cmd packaging/Run-Bench-2.cmd packaging/Run-Bench-4.cmd packaging/README-BENCH.txt ClearMicBench/
+      - name: Zip and checksum
+        shell: pwsh
+        run: |
+          7z a -tzip -mx=9 engine-bench.zip .\ClearMicBench\ | Out-Null
+          (Get-FileHash engine-bench.zip -Algorithm SHA256).Hash.ToLower() | Out-File -Encoding ascii engine-bench.zip.sha256
+          Get-Item engine-bench.zip | Select-Object Length
+      - name: Upload the zip to the private voice-build release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view voice-build-test >/dev/null 2>&1 || gh release create voice-build-test --prerelease --title "Voice test build" --notes "ClearMic folder builds (light + full). Private; deliver parts via the owner's bot only; delete after confirmed."
+          gh release upload voice-build-test engine-bench.zip engine-bench.zip.sha256 --clobber
+  full-folder:
+    name: Build ClearMicVoice folder package (2 voices)
+    runs-on: windows-latest
+    env:
+      BUILD_STAMP: ${{ github.run_id }}-${{ github.sha }}
+    if: >-
+      (github.event_name == 'push' && github.ref_name == 'release-voice/package') ||
+      (github.event_name == 'workflow_dispatch' && (inputs.package == 'full' || inputs.package == 'both'))
+    steps:
+      - uses: actions/checkout@v4   # no LFS: the mirror is public; voice models never ride LFS here
+        with:
+          lfs: false
+      - name: Fetch DeepFilterNet libDF
+        shell: bash
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          unzip -q dfn.zip -d dfn
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            app
+            app-voice
+      - name: Tests (app lib, engine standalone)
+        shell: bash
+        run: |
+          (cd app && cargo test --lib)
+          (cd engine-rs && cargo test)
+      - name: Build clear-mic-voice
+        working-directory: app-voice
+        env:
+          CLEAR_MIC_BUILD_STAMP: ${{ github.run_id }}-${{ github.sha }}
+        run: cargo build --release --bin clear-mic-voice
+      - name: Assemble folder - exe, NVDA dll, runtime dll
+        shell: bash
+        run: |
+          mkdir -p ClearMicVoice/runtime ClearMicVoice/licenses/onnxruntime
+          cp app-voice/target/release/clear-mic-voice.exe ClearMicVoice/
+          curl -sSfL "https://download.nvaccess.org/releases/${NVDA_VERSION}/nvda_${NVDA_VERSION}_controllerClient.zip" -o nvda.zip
+          unzip -q nvda.zip -d nvda
+          DLL=$(find nvda -ipath '*x64*' -name 'nvdaControllerClient.dll' | head -1)
+          test -n "$DLL" || { echo "x64 controller client dll not found in the NV Access zip"; exit 1; }
+          cp "$DLL" ClearMicVoice/nvdaControllerClient64.dll
+          LIC=$(find nvda -iname 'license*' | head -1)
+          mkdir -p ClearMicVoice/licenses/nvda-controller-client
+          test -n "$LIC" && cp "$LIC" ClearMicVoice/licenses/nvda-controller-client/LICENSE.txt
+          curl -sSfL "https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/onnxruntime-win-x64-${ORT_VERSION}.zip" -o ort.zip
+          unzip -q ort.zip -d ort
+          cp "ort/onnxruntime-win-x64-${ORT_VERSION}/lib/onnxruntime.dll" ClearMicVoice/runtime/
+          cp "ort/onnxruntime-win-x64-${ORT_VERSION}/LICENSE" "ort/onnxruntime-win-x64-${ORT_VERSION}/ThirdPartyNotices.txt" ClearMicVoice/licenses/onnxruntime/
+      # Engine graphs and voice packs are NOT assembled on this public mirror:
+      # the voice models must never touch GitHub LFS/releases here. This job ships
+      # the staging skeleton (exe + runtime + licenses + setup); the engine and
+      # voices are added during local assembly for the private delivery.
+      - name: Assemble folder - setup scripts, guide, notices
+        shell: bash
+        run: |
+          cp packaging/Setup-ClearMic.cmd packaging/Setup-ClearMic.ps1 packaging/ClearMic_UserGuide_AR.txt packaging/README-VOICE.txt ClearMicVoice/
+          cp voice/models/models-manifest.json ClearMicVoice/
+          mkdir -p ClearMicVoice/licenses/upstream
+          cp voice/licenses/* ClearMicVoice/licenses/upstream/ 2>/dev/null || true
+      - name: Zip and checksum
+        shell: pwsh
+        run: |
+          7z a -tzip -mx=9 clear-mic-full.zip .\ClearMicVoice\ | Out-Null
+          (Get-FileHash clear-mic-full.zip -Algorithm SHA256).Hash.ToLower() | Out-File -Encoding ascii clear-mic-full.zip.sha256
+          Get-Item clear-mic-full.zip | Select-Object Length
+      - name: Upload the zip to the private voice-build release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view voice-build-test >/dev/null 2>&1 || gh release create voice-build-test --prerelease --title "Voice test build" --notes "ClearMic folder builds (light + full). Private; deliver parts via the owner's bot only; delete after confirmed."
+          gh release upload voice-build-test clear-mic-full.zip clear-mic-full.zip.sha256 --clobber
+      - name: Updater channel - standalone exe + manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -e
+          bash packaging/make-update-manifest.sh clear-mic-voice app-voice/target/release/clear-mic-voice.exe update-full.json
+          # Staging only: candidates never promote themselves. Promotion to the
+          # 'updates' channel is a manual, verified step (verify hashes, sign the
+          # exact manifest bytes, upload exes + manifests + sigs together).
+          gh release view updates-staging >/dev/null 2>&1 || gh release create updates-staging --prerelease --title "Updater staging" --notes "Candidate exes + unsigned manifests awaiting verification and signing. Not consumed by the in-app updater."
+          gh release upload updates-staging app-voice/target/release/clear-mic-voice.exe update-full.json --clobber
+          test -f update-full.json.sig && gh release upload updates-staging update-full.json.sig --clobber || true

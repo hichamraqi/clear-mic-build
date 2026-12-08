@@ -1,0 +1,40 @@
+name: release-build
+# Builds the Windows exe and keeps it as a private workflow artifact. Nothing is published
+# to a public release. Run it by hand or push a tag like v34.0.0.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+env:
+  DFN_TAG: v0.5.6
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch DeepFilterNet libDF
+        shell: bash
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          unzip -q dfn.zip -d dfn
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tests
+        working-directory: app
+        run: cargo test --lib
+      - name: Build
+        working-directory: app
+        run: cargo build --release --bin clear-mic
+      - name: Checksum
+        shell: bash
+        run: sha256sum app/target/release/clear-mic.exe | tee app/target/release/clear-mic.exe.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clear-mic-windows
+          path: |
+            app/target/release/clear-mic.exe
+            app/target/release/clear-mic.exe.sha256
+          retention-days: 14
