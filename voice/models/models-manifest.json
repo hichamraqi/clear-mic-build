@@ -1,0 +1,79 @@
+{
+  "version": 2,
+  "comment": "Dec 8: 2-voice Full package. Engine graphs and fp16 netgs verified by independent download of release engine-assets-v1 (sha256 match). Folder ships int8pc ContentVec + FCPE pitch only. The fp32 stack (contentvec.onnx[.data], rmvpe.onnx[.data], rmvpe_mel_basis.npy, fp32 netgs) stays on release engine-assets-v1 as an optional add-on; see voice/ENGINE-ONNX.md. Dec 8 (2): hicham-quality voice renamed Layla (open Arabic recording used with the speaker's permission; voice assets are distributed separately, not part of the open source). pack.json/README/CONSENT/LICENSES hashes refreshed. Dec 8 (3): pack README wording neutralized (open recording used with the speaker's permission).",
+  "base_urls": {
+    "comment": "Shared graphs live as assets on the private GitHub release engine-assets-v1 (release id 473127785). CI downloads them with GITHUB_TOKEN via gh release download; a manual download needs any repo token. Local install (Telegram-delivered parts) needs no network.",
+    "urls": [],
+    "github_release": "engine-assets-v1"
+  },
+  "files": [
+    {
+      "target": "engine/contentvec_int8pc.onnx",
+      "sha256": "db03a8bffd6411bc85b144764ba19e6b5b06673ab345e3f7c09dece122819d48",
+      "size": 122057056,
+      "private": false,
+      "release_asset": "contentvec_int8pc.onnx"
+    },
+    {
+      "target": "engine/fcpe.onnx",
+      "sha256": "1a36aeb24b8695dce42fb18c432deb2ca9cd46567afb1a12e0e16301d524b925",
+      "size": 47798721,
+      "private": false,
+      "release_asset": "fcpe.onnx"
+    },
+    {
+      "target": "voices/hicham-quality/netg.onnx",
+      "sha256": "0a07b7b896c3bc931a8acf2463f1055f3e9bc056c8b3fbe4156bb21fc84c316a",
+      "size": 55704291,
+      "private": true
+    },
+    {
+      "target": "voices/hicham-quality/pack.json",
+      "sha256": "10c9a23aec9549703766e2cac337f8ec259ef805b5aad54c4a4fda1d66e8a665",
+      "size": 320,
+      "private": true
+    },
+    {
+      "target": "voices/hicham-quality/LICENSES.txt",
+      "sha256": "278fc262915b03145ea4657a7740a22187b0346b80f3692051884e8f8be78f8f",
+      "size": 1053,
+      "private": true
+    },
+    {
+      "target": "voices/hicham-quality/CONSENT.txt",
+      "sha256": "aedd77d19d2a46104b362f8072e4dfc9f091d61e8e270cc8e845f0bafaa08768",
+      "size": 233,
+      "private": true
+    },
+    {
+      "target": "voices/hicham-quality/README.md",
+      "sha256": "fe53383b9fce71b0a717e60e880e031269a6825dce807073c94eb863f106677d",
+      "size": 1280,
+      "private": true
+    },
+    {
+      "target": "voices/open-fp231/netg.onnx",
+      "sha256": "af0d26b1390c70cbec91f11cbe506d72a2d2f1a977611461c49932425353bccc",
+      "size": 55704291,
+      "private": false
+    },
+    {
+      "target": "voices/open-fp231/pack.json",
+      "sha256": "f2d7b87eb314c8c0bc84048038a36cb6096b6908afe726b8224380f73b10a6fb",
+      "size": 331,
+      "private": false
+    },
+    {
+      "target": "voices/open-fp231/LICENSES.txt",
+      "sha256": "ea07da277ae2a9f365b23385e2b914fdda31c7423b71e86af3177b1b8207d40c",
+      "size": 1063,
+      "private": false
+    },
+    {
+      "target": "voices/open-fp231/CONSENT.txt",
+      "sha256": "c32f42042dd14d961c4e9d28ed2b5924db22b92454ff9319a4e55eefad8b0ab9",
+      "size": 358,
+      "private": false
+    }
+  ]
+}
