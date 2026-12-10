@@ -1,0 +1,30 @@
+[package]
+name = "clear-mic-engine"
+version = "0.1.0"
+edition = "2021"
+license = "LGPL-2.1-or-later"
+
+# Standalone prototype crate for the ONNX voice engine (branch `engine`).
+# Nothing here is wired into the app yet; the voicepack::Converter adapter is
+# the small `VoicepackConverter` wrapper in src/lib.rs, gated behind the
+# `voicepack` feature so this crate also builds without the app tree.
+
+[dependencies]
+ort = { version = "=2.0.0-rc.10", default-features = false, features = ["load-dynamic", "std"] }
+ndarray = "0.16"
+rustfft = "6"
+clear-mic = { path = "../app", optional = true }
+
+[features]
+voicepack = ["dep:clear-mic"]
+
+# The voicepack::Converter adapter (see src/lib.rs `VoicepackConverter`) needs
+# the app crate, whose deep_filter path dep is not vendored on this branch, so
+# it cannot resolve here. The adapter source stays in lib.rs behind
+# `#[cfg(feature = "voicepack")]`; enabling it requires adding:
+#   [dependencies] clear-mic = { path = "../app", optional = true }
+#   [features] voicepack = ["clear-mic"]
+
+[[bin]]
+name = "engine-bench"
+path = "src/bin/bench.rs"

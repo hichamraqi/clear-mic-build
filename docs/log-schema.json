@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Clear Mic session log record, schema version 2",
+  "description": "One record per line. Unknown fields are an error. See docs/log-schema.md.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "utc_ms", "build", "commit", "exe_sha256", "model_sha256", "flags", "config", "system"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "session_begin"},
+        "crc": {"type": "string"},
+        "utc_ms": {"type": "integer"},
+        "build": {"type": "string"},
+        "commit": {"type": "string"},
+        "exe_sha256": {"type": "string"},
+        "model_sha256": {"type": "string"},
+        "flags": {"type": "string"},
+        "config": {"type": "string"},
+        "system": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "frames", "cap_now", "cap_max", "render_bytes", "render_pkts", "ppm", "cpu_audio_us", "pf_delta", "handles", "threads", "ws_bytes", "skips", "resets", "fg"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "heartbeat"},
+        "crc": {"type": "string"},
+        "frames": {"type": "integer"},
+        "cap_now": {"type": "integer"},
+        "cap_max": {"type": "integer"},
+        "render_bytes": {"type": "integer"},
+        "render_pkts": {"type": "integer"},
+        "ppm": {"type": "integer"},
+        "cpu_audio_us": {"type": "integer"},
+        "pf_delta": {"type": "integer"},
+        "handles": {"type": "integer"},
+        "threads": {"type": "integer"},
+        "ws_bytes": {"type": "integer"},
+        "skips": {"type": "integer"},
+        "resets": {"type": "integer"},
+        "fg": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "frame", "total_us", "model_us", "clock_us", "render_us", "requeue_us", "other_us", "cap_before", "cap_after", "rq_bytes", "thread_dt_us", "pf_delta"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "frame"},
+        "crc": {"type": "string"},
+        "frame": {"type": "integer"},
+        "total_us": {"type": "integer"},
+        "model_us": {"type": "integer"},
+        "clock_us": {"type": "integer"},
+        "render_us": {"type": "integer"},
+        "requeue_us": {"type": "integer"},
+        "other_us": {"type": "integer"},
+        "cap_before": {"type": "integer"},
+        "cap_after": {"type": "integer"},
+        "rq_bytes": {"type": "integer"},
+        "thread_dt_us": {"type": "integer"},
+        "pf_delta": {"type": "integer"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "frame", "wall_us", "total_us", "model_us", "clock_us", "render_us", "requeue_us", "cap_before", "cap_after", "rq_pkts", "thread_dt_us", "pf_delta", "timer_100ns", "fg"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "stall"},
+        "crc": {"type": "string"},
+        "frame": {"type": "integer"},
+        "wall_us": {"type": "integer"},
+        "total_us": {"type": "integer"},
+        "model_us": {"type": "integer"},
+        "clock_us": {"type": "integer"},
+        "render_us": {"type": "integer"},
+        "requeue_us": {"type": "integer"},
+        "cap_before": {"type": "integer"},
+        "cap_after": {"type": "integer"},
+        "rq_pkts": {"type": "integer"},
+        "thread_dt_us": {"type": "integer"},
+        "pf_delta": {"type": "integer"},
+        "timer_100ns": {"type": "integer"},
+        "fg": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "code", "value", "text"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "event"},
+        "crc": {"type": "string"},
+        "code": {"type": "integer"},
+        "value": {"type": "integer"},
+        "text": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "per_s", "reason"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "rate_change"},
+        "crc": {"type": "string"},
+        "per_s": {"type": "integer"},
+        "reason": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "frames", "gate_permille", "gate_open", "gate_floor_e6", "gate_rms_e6", "raw_rms_e6", "raw_peak_e6", "den_rms_e6", "den_peak_e6", "cin_rms_e6", "cin_peak_e6", "cout_rms_e6", "cout_peak_e6", "out_rms_e6", "out_peak_e6", "chunks", "late", "starves", "alive", "warming", "in_drop", "out_drop", "vq_samples", "inq_samples", "outq_samples"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "voice"},
+        "crc": {"type": "string"},
+        "frames": {"type": "integer"},
+        "gate_permille": {"type": "integer"},
+        "gate_open": {"type": "boolean"},
+        "gate_floor_e6": {"type": "integer"},
+        "gate_rms_e6": {"type": "integer"},
+        "raw_rms_e6": {"type": "integer"},
+        "raw_peak_e6": {"type": "integer"},
+        "den_rms_e6": {"type": "integer"},
+        "den_peak_e6": {"type": "integer"},
+        "cin_rms_e6": {"type": "integer"},
+        "cin_peak_e6": {"type": "integer"},
+        "cout_rms_e6": {"type": "integer"},
+        "cout_peak_e6": {"type": "integer"},
+        "out_rms_e6": {"type": "integer"},
+        "out_peak_e6": {"type": "integer"},
+        "chunks": {"type": "integer"},
+        "late": {"type": "integer"},
+        "starves": {"type": "integer"},
+        "alive": {"type": "boolean"},
+        "warming": {"type": "boolean"},
+        "in_drop": {"type": "integer"},
+        "out_drop": {"type": "integer"},
+        "vq_samples": {"type": "integer"},
+        "inq_samples": {"type": "integer"},
+        "outq_samples": {"type": "integer"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "text"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "status_note"},
+        "crc": {"type": "string"},
+        "text": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "count"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "log_dropped"},
+        "crc": {"type": "string"},
+        "count": {"type": "integer"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "code", "text", "stage", "first_error", "teardown_error", "frames", "resets", "skips", "restart"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "stop"},
+        "crc": {"type": "string"},
+        "code": {"type": "integer"},
+        "text": {"type": "string"},
+        "stage": {"type": "string"},
+        "first_error": {"type": "boolean"},
+        "teardown_error": {"type": "boolean"},
+        "frames": {"type": "integer"},
+        "resets": {"type": "integer"},
+        "skips": {"type": "integer"},
+        "restart": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "frames", "duration_ms", "outcome", "skipped_records"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "session_end"},
+        "crc": {"type": "string"},
+        "frames": {"type": "integer"},
+        "duration_ms": {"type": "integer"},
+        "outcome": {"type": "string"},
+        "skipped_records": {"type": "integer"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "seq", "t_ns", "tid", "type", "crc", "reason"],
+      "properties": {
+        "v": {"type": "integer", "const": 2},
+        "seq": {"type": "integer"},
+        "t_ns": {"type": "integer"},
+        "tid": {"type": "integer"},
+        "type": {"type": "string", "const": "truncated"},
+        "crc": {"type": "string"},
+        "reason": {"type": "string"}
+      }
+    }
+  ]
+}

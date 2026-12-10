@@ -1,0 +1,94 @@
+name: release-light
+# The light folder is the only folder deliverable: clear-mic.exe (no voice code) +
+# nvdaControllerClient64.dll + Setup-ClearMic.cmd/.ps1 + guide + licenses.
+# No engine/, no voices/, no onnxruntime.dll.
+# The voice-pack job (Build ClearMicVoice folder package) and the engine-bench job were deleted with the
+# pack path itself on Dec 9 2026: a job that can never pass again only teaches us to ignore red.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["release-voice/**"]
+permissions:
+  contents: write   # uploads the zips as private release assets (artifact quota cannot hold them)
+env:
+  CARGO_TERM_COLOR: always
+  DFN_TAG: v0.5.6
+  NVDA_VERSION: "2026.3.2" # official NV Access controller client, LGPL-2.1 (D-12)
+jobs:
+  light-folder:
+    name: Build ClearMicLight folder package (no voice changer)
+    runs-on: windows-latest
+    env:
+      BUILD_STAMP: ${{ github.run_id }}-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4   # no LFS: the light package carries no model files
+      - name: Fetch DeepFilterNet libDF
+        shell: bash
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          # The runner image decides what exists: unzip on Linux, nothing on the Windows image since
+          # Dec 2026, and python3 on both. Try in that order rather than assuming.
+          if command -v unzip >/dev/null 2>&1; then unzip -q 'dfn.zip' -d 'dfn'
+          elif command -v python3 >/dev/null 2>&1; then python3 -c "import zipfile; zipfile.ZipFile('dfn.zip').extractall('dfn')"
+          else powershell -NoProfile -Command "Expand-Archive -LiteralPath 'dfn.zip' -DestinationPath 'dfn' -Force"; fi
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - name: Tests (app lib)
+        working-directory: app
+        run: cargo test --lib
+      - name: Build clear-mic
+        working-directory: app
+        env:
+          CLEAR_MIC_BUILD_STAMP: ${{ github.run_id }}-${{ github.sha }}
+        run: cargo build --release --bin clear-mic
+      - name: Assemble folder - exe, NVDA dll
+        shell: bash
+        run: |
+          mkdir -p ClearMicLight/licenses/nvda-controller-client
+          cp app/target/release/clear-mic.exe ClearMicLight/
+          curl -sSfL "https://download.nvaccess.org/releases/${NVDA_VERSION}/nvda_${NVDA_VERSION}_controllerClient.zip" -o nvda.zip
+          # The runner image decides what exists: unzip on Linux, nothing on the Windows image since
+          # Dec 2026, and python3 on both. Try in that order rather than assuming.
+          if command -v unzip >/dev/null 2>&1; then unzip -q 'nvda.zip' -d 'nvda'
+          elif command -v python3 >/dev/null 2>&1; then python3 -c "import zipfile; zipfile.ZipFile('nvda.zip').extractall('nvda')"
+          else powershell -NoProfile -Command "Expand-Archive -LiteralPath 'nvda.zip' -DestinationPath 'nvda' -Force"; fi
+          DLL=$(find nvda -ipath '*x64*' -name 'nvdaControllerClient.dll' | head -1)
+          test -n "$DLL" || { echo "x64 controller client dll not found in the NV Access zip"; exit 1; }
+          cp "$DLL" ClearMicLight/nvdaControllerClient64.dll
+          LIC=$(find nvda -iname 'license*' | head -1)
+          test -n "$LIC" && cp "$LIC" ClearMicLight/licenses/nvda-controller-client/LICENSE.txt
+      - name: Assemble folder - setup scripts, guide, readme
+        shell: bash
+        run: |
+          cp packaging/Setup-ClearMic.cmd packaging/Setup-ClearMic.ps1 packaging/ClearMic_UserGuide_AR.txt packaging/README-LIGHT.txt ClearMicLight/
+      - name: Zip and checksum
+        shell: pwsh
+        run: |
+          7z a -tzip -mx=9 clear-mic-light.zip .\ClearMicLight\ | Out-Null
+          (Get-FileHash clear-mic-light.zip -Algorithm SHA256).Hash.ToLower() | Out-File -Encoding ascii clear-mic-light.zip.sha256
+          Get-Item clear-mic-light.zip | Select-Object Length
+      - name: Upload the zip to the private voice-build release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view voice-build-test >/dev/null 2>&1 || gh release create voice-build-test --prerelease --title "Voice test build" --notes "ClearMic folder builds (light + full). Private; deliver parts via the owner's bot only; delete after confirmed."
+          gh release upload voice-build-test clear-mic-light.zip clear-mic-light.zip.sha256 --clobber
+      - name: Updater channel - standalone exe + manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -e
+          bash packaging/make-update-manifest.sh clear-mic app/target/release/clear-mic.exe update-light.json
+          # Staging only: candidates never promote themselves. Promotion to the
+          # 'updates' channel is a manual, verified step (verify hashes, sign the
+          # exact manifest bytes, upload exes + manifests + sigs together).
+          gh release view updates-staging >/dev/null 2>&1 || gh release create updates-staging --prerelease --title "Updater staging" --notes "Candidate exes + unsigned manifests awaiting verification and signing. Not consumed by the in-app updater."
+          gh release upload updates-staging app/target/release/clear-mic.exe update-light.json --clobber
+          test -f update-light.json.sig && gh release upload updates-staging update-light.json.sig --clobber || true
