@@ -1,0 +1,14 @@
+CSTR VCTK Corpus (training data of the RVC v2 pretrained base weights)
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Attribution, as required by the licence:
+  Yamagishi, J.; Veaux, C.; MacDonald, K. (2019). CSTR VCTK Corpus:
+  English Multi-speaker Corpus for CSTR Voice Cloning Toolkit (version 0.92).
+  University of Edinburgh. The Centre for Speech Technology Research (CSTR).
+  https://doi.org/10.7488/ds/2645
+
+The VCTK recordings are not shipped in this repository or in the app; the
+licence applies because the pretrained RVC v2 base weights were trained on
+VCTK (per the Applio model metadata, read 2026-12-08).

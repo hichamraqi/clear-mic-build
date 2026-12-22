@@ -1,0 +1,40 @@
+# Windows build for the light folder, on GitLab's Windows runner.
+#
+# Why GitLab: the CircleCI free plan ran out of credits (its jobs are refused with
+# free-plan-no-credits-available) and the GitHub Actions account cannot start jobs for billing reasons.
+# GitLab.com offers Windows shared runners, so the same build runs here.
+#
+# The build stamp is "<pipeline id>-<commit sha>", the shape the app parses in jsonlog::commit(), so a
+# built exe names its commit in the log. The version number comes from BUILD in app/src/performance.rs.
+#
+# Secrets: none are in this file. HF_TOKEN and anything else belong in Settings > CI/CD > Variables.
+
+stages:
+  - build
+
+windows-light:
+  stage: build
+  tags:
+    - windows
+  timeout: 2h
+  variables:
+    DFN_TAG: v0.5.6
+    NVDA_VERSION: "2026.3.2"
+    CARGO_TERM_COLOR: always
+  before_script:
+    - $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+  script:
+    - pwsh -NoProfile -ExecutionPolicy Bypass -File ci/build-windows.ps1
+  artifacts:
+    when: always
+    expire_in: 30 days
+    name: "clear-mic-$CI_PIPELINE_ID"
+    paths:
+      - ClearMicLight/clear-mic.exe
+      - ClearMicLight/onnxruntime.dll
+      - ClearMicLight/nvdaControllerClient64.dll
+      - clear-mic-light.zip
+      - clear-mic-light.zip.sha256
+  rules:
+    - if: $CI_COMMIT_BRANCH == "build/merge-dpdfnet"
+    - if: $CI_PIPELINE_SOURCE == "web"

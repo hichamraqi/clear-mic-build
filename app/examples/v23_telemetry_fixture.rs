@@ -1,0 +1,1 @@
+fn main(){let mut p=clear_mic::performance::Performance::default();p.session(123);p.mode(clear_mic::session::Mode::Manual);p.gain(0);p.gain(9);p.gain(0);print!("{}",p.json(clear_mic::performance::Outcome::Stopped));}

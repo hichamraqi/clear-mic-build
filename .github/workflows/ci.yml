@@ -1,0 +1,155 @@
+name: ci
+on:
+  push:
+    branches: [main, "fix/**", "feat/**", "chore/**", "ci/**", "release/**", "wiring", "engine"]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  DFN_TAG: v0.5.6
+jobs:
+  linux:
+    name: Linux tests and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch DeepFilterNet libDF (path dependency, not committed)
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          # The runner image decides what exists: unzip on Linux, nothing on the Windows image since
+          # Dec 2026, and python3 on both. Try in that order rather than assuming.
+          if command -v unzip >/dev/null 2>&1; then unzip -q 'dfn.zip' -d 'dfn'
+          elif command -v python3 >/dev/null 2>&1; then python3 -c "import zipfile; zipfile.ZipFile('dfn.zip').extractall('dfn')"
+          else powershell -NoProfile -Command "Expand-Archive -LiteralPath 'dfn.zip' -DestinationPath 'dfn' -Force"; fi
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - name: Tests
+        working-directory: app
+        run: |
+          cargo test --lib
+          cargo test --test voice_parity
+      - name: Clippy
+        working-directory: app
+        run: cargo clippy --no-deps --all-targets -- -D warnings
+      - name: Self-test
+        working-directory: app
+        run: cargo run --quiet --bin clear-mic -- --selftest
+  windows:
+    name: Windows build check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch DeepFilterNet libDF
+        shell: bash
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          # The runner image decides what exists: unzip on Linux, nothing on the Windows image since
+          # Dec 2026, and python3 on both. Try in that order rather than assuming.
+          if command -v unzip >/dev/null 2>&1; then unzip -q 'dfn.zip' -d 'dfn'
+          elif command -v python3 >/dev/null 2>&1; then python3 -c "import zipfile; zipfile.ZipFile('dfn.zip').extractall('dfn')"
+          else powershell -NoProfile -Command "Expand-Archive -LiteralPath 'dfn.zip' -DestinationPath 'dfn' -Force"; fi
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - name: Build (compile check, no artifact is published)
+        working-directory: app
+        run: cargo build --release --bin clear-mic
+      - name: Tests on Windows (full suite, incl. bin tests)
+        working-directory: app
+        run: cargo test
+  windows-voice:
+    name: Windows voice build check (app-voice, ONNX engine registered)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch DeepFilterNet libDF
+        shell: bash
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          # The runner image decides what exists: unzip on Linux, nothing on the Windows image since
+          # Dec 2026, and python3 on both. Try in that order rather than assuming.
+          if command -v unzip >/dev/null 2>&1; then unzip -q 'dfn.zip' -d 'dfn'
+          elif command -v python3 >/dev/null 2>&1; then python3 -c "import zipfile; zipfile.ZipFile('dfn.zip').extractall('dfn')"
+          else powershell -NoProfile -Command "Expand-Archive -LiteralPath 'dfn.zip' -DestinationPath 'dfn' -Force"; fi
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            app
+            app-voice
+      - name: Build clear-mic-voice (compile check, no artifact is published - private-repo artifact quota is too small for exes)
+        working-directory: app-voice
+        run: cargo build --release --bin clear-mic-voice
+  setup-script-check:
+    name: Setup script parse and dry run (Windows PowerShell 5.1, mock settings)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse and dry run against a mock Voicemeeter settings file
+        shell: pwsh
+        run: ./scripts/Test-SetupScript.ps1
+  engine-standalone:
+    name: Engine standalone tests (no app tree needed)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch DeepFilterNet libDF
+        shell: bash
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          # The runner image decides what exists: unzip on Linux, nothing on the Windows image since
+          # Dec 2026, and python3 on both. Try in that order rather than assuming.
+          if command -v unzip >/dev/null 2>&1; then unzip -q 'dfn.zip' -d 'dfn'
+          elif command -v python3 >/dev/null 2>&1; then python3 -c "import zipfile; zipfile.ZipFile('dfn.zip').extractall('dfn')"
+          else powershell -NoProfile -Command "Expand-Archive -LiteralPath 'dfn.zip' -DestinationPath 'dfn' -Force"; fi
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine-rs
+      - name: Tests
+        working-directory: engine-rs
+        run: cargo test
+      - name: Clippy
+        working-directory: engine-rs
+        run: cargo clippy --no-deps --all-targets -- -D warnings
+  engine-adapter:
+    name: Engine voicepack adapter check (compiles against the app crate)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch DeepFilterNet libDF (path dependency, not committed)
+        run: |
+          curl -sSfL "https://codeload.github.com/Rikorose/DeepFilterNet/zip/refs/tags/${DFN_TAG}" -o dfn.zip
+          # The runner image decides what exists: unzip on Linux, nothing on the Windows image since
+          # Dec 2026, and python3 on both. Try in that order rather than assuming.
+          if command -v unzip >/dev/null 2>&1; then unzip -q 'dfn.zip' -d 'dfn'
+          elif command -v python3 >/dev/null 2>&1; then python3 -c "import zipfile; zipfile.ZipFile('dfn.zip').extractall('dfn')"
+          else powershell -NoProfile -Command "Expand-Archive -LiteralPath 'dfn.zip' -DestinationPath 'dfn' -Force"; fi
+          mkdir -p upstream
+          mv dfn/DeepFilterNet-*/libDF upstream/libDF
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            app
+            engine-rs
+      - name: Adapter compile check
+        working-directory: engine-rs
+        run: cargo check --features voicepack

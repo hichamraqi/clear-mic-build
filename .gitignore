@@ -1,0 +1,14 @@
+# build outputs
+app/target/
+engine-rs/target/
+# upstream build dependency (DeepFilterNet v0.5.6), fetched by the build recipe, not committed
+upstream/
+# runtime artifacts must never be committed
+logs/
+exports/
+*.exe
+*.jsonl
+# checked-in test fixture only (no real session logs)
+!app/tests/fixtures/*.jsonl
+*.log
+app-voice/target/

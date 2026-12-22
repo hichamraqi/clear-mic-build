@@ -1,0 +1,62 @@
+# Windows build for the light folder, on GitHub's hosted windows-latest runner.
+#
+# Why here: the CircleCI free plan ran out of credits (its jobs are refused with
+# free-plan-no-credits-available). This repository is public, so standard GitHub-hosted runners,
+# windows-latest included, cost nothing and need no billing.
+#
+# The build stamp is "<run id>-<commit sha>", the shape the app parses in jsonlog::commit(), so a built
+# exe names its commit in the log. The version number comes from BUILD in app/src/performance.rs.
+#
+# No secrets are used here. Anything that ever needs one goes in Settings > Secrets, never in the tree.
+name: windows-light
+
+on:
+  push:
+    branches:
+      - main
+      - release/3.0.0.5
+      - release-voice/light
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-light:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      DFN_TAG: v0.5.6
+      NVDA_VERSION: "2026.3.2"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build, test, assemble the light folder
+        shell: pwsh
+        env:
+          CI_PIPELINE_ID: ${{ github.run_id }}
+        run: pwsh -NoProfile -ExecutionPolicy Bypass -File ci/build-windows.ps1
+
+      - name: Show the hashes and the size
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path clear-mic-light.zip.sha256) {
+            Write-Host "zip: $(Get-Content clear-mic-light.zip.sha256)"
+            Write-Host "exe: $((Get-FileHash ClearMicLight/clear-mic.exe -Algorithm SHA256).Hash.ToLower())"
+            Write-Host "dll: $((Get-FileHash ClearMicLight/onnxruntime.dll -Algorithm SHA256).Hash.ToLower())"
+            Get-Item ClearMicLight/clear-mic.exe, ClearMicLight/onnxruntime.dll | Select-Object Name, Length
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clear-mic-light-${{ github.run_id }}
+          path: |
+            ClearMicLight/clear-mic.exe
+            ClearMicLight/onnxruntime.dll
+            ClearMicLight/nvdaControllerClient64.dll
+            clear-mic-light.zip
+            clear-mic-light.zip.sha256
+          if-no-files-found: warn
